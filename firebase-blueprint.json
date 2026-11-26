@@ -1,0 +1,263 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user's private profile and ECDH P-256 public identity key metadata.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User-chosen display name shown to paired contacts."
+        },
+        "cipherCode": {
+          "type": "string",
+          "description": "Shareable Cipher ID code (e.g. CCH-XXXX-XXXX) used to pair with a dedicated person."
+        },
+        "publicKeyB64": {
+          "type": "string",
+          "description": "Base64-encoded X.509 SPKI EC P-256 public identity key."
+        },
+        "keyFingerprint": {
+          "type": "string",
+          "description": "Hex SHA-256 fingerprint of the user's public identity key."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when profile was last updated."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "cipherCode",
+        "publicKeyB64",
+        "keyFingerprint",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "KeyDirectoryEntry": {
+      "title": "KeyDirectoryEntry",
+      "description": "Zero-PII public key lookup record keyed by exact Cipher Code for dedicated 1:1 pairing.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the key owner."
+        },
+        "cipherCode": {
+          "type": "string",
+          "description": "Exact Cipher Code matching document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Non-PII display label for the paired contact."
+        },
+        "publicKeyB64": {
+          "type": "string",
+          "description": "Base64-encoded X.509 SPKI EC P-256 public key."
+        },
+        "keyFingerprint": {
+          "type": "string",
+          "description": "SHA-256 fingerprint of the public key."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when published."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when last rotated or updated."
+        }
+      },
+      "required": [
+        "uid",
+        "cipherCode",
+        "displayName",
+        "publicKeyB64",
+        "keyFingerprint",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "Dedicated 1:1 end-to-end encrypted channel metadata between two paired users (or self-vault).",
+      "type": "object",
+      "properties": {
+        "initiatorUid": {
+          "type": "string",
+          "description": "UID of the user who initiated the pairing."
+        },
+        "initiatorName": {
+          "type": "string",
+          "description": "Display name of the initiator."
+        },
+        "initiatorCipherCode": {
+          "type": "string",
+          "description": "Cipher Code of the initiator."
+        },
+        "initiatorPublicKeyB64": {
+          "type": "string",
+          "description": "Base64 X.509 SPKI EC P-256 public key of the initiator."
+        },
+        "partnerUid": {
+          "type": "string",
+          "description": "UID of the dedicated partner."
+        },
+        "partnerName": {
+          "type": "string",
+          "description": "Display name of the dedicated partner."
+        },
+        "partnerCipherCode": {
+          "type": "string",
+          "description": "Cipher Code of the dedicated partner."
+        },
+        "partnerPublicKeyB64": {
+          "type": "string",
+          "description": "Base64 X.509 SPKI EC P-256 public key of the partner."
+        },
+        "participantUids": {
+          "type": "array",
+          "description": "Bounded list (1-2) of participant UIDs for security rules and array-contains queries."
+        },
+        "messageCount": {
+          "type": "integer",
+          "description": "Total synced encrypted message count in this conversation."
+        },
+        "lastMessageAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) of the most recent encrypted message."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when paired."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) of latest conversation update."
+        }
+      },
+      "required": [
+        "initiatorUid",
+        "initiatorName",
+        "initiatorCipherCode",
+        "initiatorPublicKeyB64",
+        "partnerUid",
+        "partnerName",
+        "partnerCipherCode",
+        "partnerPublicKeyB64",
+        "participantUids",
+        "messageCount",
+        "lastMessageAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EncryptedMessage": {
+      "title": "EncryptedMessage",
+      "description": "Zero-knowledge end-to-end encrypted AES-256-GCM message envelope stored in Firestore relay.",
+      "type": "object",
+      "properties": {
+        "pairId": {
+          "type": "string",
+          "description": "Deterministic parent conversation ID."
+        },
+        "senderUid": {
+          "type": "string",
+          "description": "UID of the message sender."
+        },
+        "recipientUid": {
+          "type": "string",
+          "description": "UID of the dedicated recipient."
+        },
+        "participantUids": {
+          "type": "array",
+          "description": "Denormalized participant UIDs (1-2) for flat subcollection rule evaluation."
+        },
+        "ciphertextB64": {
+          "type": "string",
+          "description": "Base64-encoded AES-256-GCM ciphertext including 128-bit auth tag."
+        },
+        "ivB64": {
+          "type": "string",
+          "description": "Base64-encoded 96-bit random GCM initialization vector."
+        },
+        "saltB64": {
+          "type": "string",
+          "description": "Base64-encoded 128-bit random per-message HKDF-SHA256 salt."
+        },
+        "keyVersion": {
+          "type": "integer",
+          "description": "Cryptographic envelope version (1)."
+        },
+        "clientCreatedAtMs": {
+          "type": "integer",
+          "description": "Client UTC epoch milliseconds when composed offline for deterministic ordering."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["sent", "delivered", "read"],
+          "description": "Delivery receipt status (terminal state: read)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when uploaded to relay."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when status last changed."
+        }
+      },
+      "required": [
+        "pairId",
+        "senderUid",
+        "recipientUid",
+        "participantUids",
+        "ciphertextB64",
+        "ivB64",
+        "saltB64",
+        "keyVersion",
+        "clientCreatedAtMs",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only user profile storing local identity metadata and Cipher Code."
+    },
+    "/key_directory/{cipherCode}": {
+      "schema": { "$ref": "#/entities/KeyDirectoryEntry" },
+      "description": "Exact-lookup public key directory (no list) for dedicated partner pairing."
+    },
+    "/conversations/{pairId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "Dedicated 1:1 encrypted conversation metadata scoped to participantUids."
+    },
+    "/conversations/{pairId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/EncryptedMessage" },
+      "description": "Zero-knowledge encrypted message envelopes scoped to denormalized participantUids."
+    }
+  }
+}

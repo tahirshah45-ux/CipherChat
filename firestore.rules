@@ -1,0 +1,245 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- HARDENED GLOBAL HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidParticipantList(list) {
+      return list is list &&
+             list.size() >= 1 &&
+             list.size() <= 2 &&
+             list[0] is string &&
+             list[0].size() >= 1 &&
+             list[0].size() <= 128 &&
+             (list.size() == 1 || (list[1] is string && list[1].size() >= 1 && list[1].size() <= 128));
+    }
+
+    // --- ENTITY VALIDATION BLUEPRINTS ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.cipherCode is string && data.cipherCode.size() >= 6 && data.cipherCode.size() <= 32 &&
+             data.cipherCode.matches('^[A-Z0-9\\-]+$') &&
+             data.publicKeyB64 is string && data.publicKeyB64.size() >= 32 && data.publicKeyB64.size() <= 512 &&
+             data.keyFingerprint is string && data.keyFingerprint.size() >= 8 && data.keyFingerprint.size() <= 64 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidKeyDirectory(data) {
+      return data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+             data.cipherCode is string && data.cipherCode.size() >= 6 && data.cipherCode.size() <= 32 &&
+             data.cipherCode.matches('^[A-Z0-9\\-]+$') &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.publicKeyB64 is string && data.publicKeyB64.size() >= 32 && data.publicKeyB64.size() <= 512 &&
+             data.keyFingerprint is string && data.keyFingerprint.size() >= 8 && data.keyFingerprint.size() <= 64 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidConversation(data) {
+      return data.initiatorUid is string && data.initiatorUid.size() >= 1 && data.initiatorUid.size() <= 128 &&
+             data.initiatorName is string && data.initiatorName.size() >= 1 && data.initiatorName.size() <= 60 &&
+             data.initiatorCipherCode is string && data.initiatorCipherCode.size() >= 6 && data.initiatorCipherCode.size() <= 32 &&
+             data.initiatorPublicKeyB64 is string && data.initiatorPublicKeyB64.size() >= 32 && data.initiatorPublicKeyB64.size() <= 512 &&
+             data.partnerUid is string && data.partnerUid.size() >= 1 && data.partnerUid.size() <= 128 &&
+             data.partnerName is string && data.partnerName.size() >= 1 && data.partnerName.size() <= 60 &&
+             data.partnerCipherCode is string && data.partnerCipherCode.size() >= 6 && data.partnerCipherCode.size() <= 32 &&
+             data.partnerPublicKeyB64 is string && data.partnerPublicKeyB64.size() >= 32 && data.partnerPublicKeyB64.size() <= 512 &&
+             isValidParticipantList(data.participantUids) &&
+             data.messageCount is int && data.messageCount >= 0 && data.messageCount <= 1000000 &&
+             data.lastMessageAt is timestamp && data.lastMessageAt <= request.time &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMessage(data) {
+      return data.pairId is string && isValidId(data.pairId) &&
+             data.senderUid is string && data.senderUid.size() >= 1 && data.senderUid.size() <= 128 &&
+             data.recipientUid is string && data.recipientUid.size() >= 1 && data.recipientUid.size() <= 128 &&
+             isValidParticipantList(data.participantUids) &&
+             data.ciphertextB64 is string && data.ciphertextB64.size() >= 1 && data.ciphertextB64.size() <= 16384 &&
+             data.ivB64 is string && data.ivB64.size() >= 12 && data.ivB64.size() <= 64 &&
+             data.saltB64 is string && data.saltB64.size() >= 16 && data.saltB64.size() <= 64 &&
+             data.keyVersion is int && data.keyVersion >= 1 && data.keyVersion <= 1000 &&
+             data.clientCreatedAtMs is int && data.clientCreatedAtMs > 0 &&
+             data.status is string && data.status in ['sent', 'delivered', 'read'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- 1. OWNER-ONLY USER PROFILES ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'cipherCode', 'publicKeyB64',
+                         'keyFingerprint', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'cipherCode', 'publicKeyB64',
+                         'keyFingerprint', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'cipherCode', 'publicKeyB64', 'keyFingerprint', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    // --- 2. EXACT-LOOKUP ZERO-PII PUBLIC KEY DIRECTORY ---
+    match /key_directory/{cipherCode} {
+      // Single-document lookup by exact Cipher Code only; listing is strictly forbidden to prevent scraping
+      allow get: if isSignedIn() && isValidId(cipherCode);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidId(cipherCode) &&
+                       incoming().uid == request.auth.uid &&
+                       incoming().cipherCode == cipherCode &&
+                       incoming().keys().hasAll([
+                         'uid', 'cipherCode', 'displayName', 'publicKeyB64',
+                         'keyFingerprint', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'uid', 'cipherCode', 'displayName', 'publicKeyB64',
+                         'keyFingerprint', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidKeyDirectory(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(cipherCode) &&
+                       isValidKeyDirectory(incoming()) &&
+                       existing().uid == request.auth.uid &&
+                       incoming().uid == existing().uid &&
+                       incoming().cipherCode == existing().cipherCode &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'publicKeyB64', 'keyFingerprint', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(cipherCode) && existing().uid == request.auth.uid;
+    }
+
+    // --- 3. DEDICATED 1:1 ENCRYPTED CONVERSATIONS ---
+    match /conversations/{pairId} {
+      allow get: if isSignedIn() && isValidId(pairId) && request.auth.uid in existing().participantUids;
+      allow list: if isSignedIn() && request.auth.uid in existing().participantUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(pairId) &&
+                       incoming().initiatorUid == request.auth.uid &&
+                       request.auth.uid in incoming().participantUids &&
+                       incoming().keys().hasAll([
+                         'initiatorUid', 'initiatorName', 'initiatorCipherCode', 'initiatorPublicKeyB64',
+                         'partnerUid', 'partnerName', 'partnerCipherCode', 'partnerPublicKeyB64',
+                         'participantUids', 'messageCount', 'lastMessageAt', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'initiatorUid', 'initiatorName', 'initiatorCipherCode', 'initiatorPublicKeyB64',
+                         'partnerUid', 'partnerName', 'partnerCipherCode', 'partnerPublicKeyB64',
+                         'participantUids', 'messageCount', 'lastMessageAt', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidConversation(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(pairId) &&
+                       isValidConversation(incoming()) &&
+                       request.auth.uid in existing().participantUids &&
+                       incoming().initiatorUid == existing().initiatorUid &&
+                       incoming().partnerUid == existing().partnerUid &&
+                       incoming().participantUids == existing().participantUids &&
+                       incoming().initiatorPublicKeyB64 == existing().initiatorPublicKeyB64 &&
+                       incoming().partnerPublicKeyB64 == existing().partnerPublicKeyB64 &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'messageCount', 'lastMessageAt', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(pairId) && request.auth.uid in existing().participantUids;
+
+      // --- 4. ZERO-KNOWLEDGE ENCRYPTED MESSAGE RELAY SUBCOLLECTION ---
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(pairId) && isValidId(messageId) &&
+                      request.auth.uid in existing().participantUids;
+        allow list: if isSignedIn() && request.auth.uid in existing().participantUids;
+
+        allow create: if isSignedIn() &&
+                         isValidId(pairId) &&
+                         isValidId(messageId) &&
+                         incoming().pairId == pairId &&
+                         incoming().senderUid == request.auth.uid &&
+                         request.auth.uid in incoming().participantUids &&
+                         incoming().status == 'sent' &&
+                         incoming().keys().hasAll([
+                           'pairId', 'senderUid', 'recipientUid', 'participantUids',
+                           'ciphertextB64', 'ivB64', 'saltB64', 'keyVersion',
+                           'clientCreatedAtMs', 'status', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'pairId', 'senderUid', 'recipientUid', 'participantUids',
+                           'ciphertextB64', 'ivB64', 'saltB64', 'keyVersion',
+                           'clientCreatedAtMs', 'status', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidMessage(incoming()) &&
+                         exists(/databases/$(database)/documents/conversations/$(pairId));
+
+        allow update: if isSignedIn() &&
+                         isValidId(pairId) &&
+                         isValidId(messageId) &&
+                         isValidMessage(incoming()) &&
+                         request.auth.uid in existing().participantUids &&
+                         existing().status != 'read' &&
+                         incoming().pairId == existing().pairId &&
+                         incoming().senderUid == existing().senderUid &&
+                         incoming().recipientUid == existing().recipientUid &&
+                         incoming().participantUids == existing().participantUids &&
+                         incoming().ciphertextB64 == existing().ciphertextB64 &&
+                         incoming().ivB64 == existing().ivB64 &&
+                         incoming().saltB64 == existing().saltB64 &&
+                         incoming().keyVersion == existing().keyVersion &&
+                         incoming().clientCreatedAtMs == existing().clientCreatedAtMs &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'status', 'updatedAt'
+                         ]);
+
+        allow delete: if isSignedIn() && isValidId(pairId) && isValidId(messageId) &&
+                         existing().senderUid == request.auth.uid;
+      }
+    }
+  }
+}

@@ -1,0 +1,35 @@
+<resources>
+    <string name="app_name">CipherChat</string>
+    <string name="tagline_vault">End-to-end encrypted personal messaging with offline-first vault storage.</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="sign_out">Lock &amp; Sign Out</string>
+    <string name="tab_chats">Chats</string>
+    <string name="tab_vault">Security</string>
+    <string name="pair_partner">Pair Partner</string>
+    <string name="open_personal_vault">Personal Vault</string>
+    <string name="status_online_synced">Online · Synced</string>
+    <string name="status_syncing">Syncing encrypted outbox…</string>
+    <string name="status_offline_device">Offline · Storing locally</string>
+    <string name="status_offline_paused">Offline Pause · Queuing locally</string>
+    <string name="label_hold_offline">Offline Mode</string>
+    <string name="label_sync_now">Sync Now</string>
+    <string name="composer_placeholder">Write an encrypted message…</string>
+    <string name="action_send">Send message</string>
+    <string name="action_back">Navigate back</string>
+    <string name="action_verify_safety">Verify safety number</string>
+    <string name="action_copy">Copy</string>
+    <string name="action_share">Share</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_connect">Pair &amp; Encrypt</string>
+    <string name="action_mark_verified">Mark Verified</string>
+    <string name="action_clear_cache">Clear Decrypted RAM Cache</string>
+    <string name="empty_chats_title">No Encrypted Channels Yet</string>
+    <string name="empty_chats_body">Pair with a dedicated person using their Cipher ID, or open your Personal Vault to test live AES-256-GCM encryption and offline message queuing.</string>
+    <string name="empty_messages_title">Zero-Knowledge Channel Ready</string>
+    <string name="empty_messages_body">Messages are encrypted with unique HKDF-derived AES-256-GCM keys before touching local SQLite or cloud sync.</string>
+    <string name="cd_vault_hero">Encrypted vault shield illustration</string>
+    <string name="cd_empty_vault">Empty encrypted conversation illustration</string>
+    <string name="cd_e2ee_badge">End-to-end encrypted</string>
+    <string name="cd_verified_badge">Safety number verified</string>
+</resources>
